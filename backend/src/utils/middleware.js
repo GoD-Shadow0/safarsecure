@@ -1,0 +1,37 @@
+const jwt = require("jsonwebtoken");
+
+// ✅ Authenticate user via JWT
+exports.authMiddleware = (req, res, next) => {
+  const authHeader = req.headers.authorization;
+
+  if (!authHeader) {
+    console.warn("❌ No token provided");
+    return res.status(401).json({ message: "No token provided" });
+  }
+
+  const token = authHeader.split(" ")[1]; // "Bearer <token>"
+  if (!token) {
+    console.warn("❌ Malformed authorization header");
+    return res.status(401).json({ message: "Invalid token format" });
+  }
+
+  try {
+    const decoded = jwt.verify(token, process.env.JWT_SECRET);
+    req.user = decoded; // { id, role, iat, exp }
+    next();
+  } catch (err) {
+    console.error("❌ JWT verification failed:", err.message);
+    return res.status(401).json({ message: "Invalid or expired token" });
+  }
+};
+
+// ✅ Restrict access by role (e.g., ["tourist"], ["authority"], ["tourist","authority"])
+exports.roleMiddleware = (roles = []) => {
+  return (req, res, next) => {
+    if (!req.user || !roles.includes(req.user.role)) {
+      console.warn(`🚫 Access denied. Required roles: ${roles}, got: ${req.user?.role}`);
+      return res.status(403).json({ message: "Forbidden: insufficient permissions" });
+    }
+    next();
+  };
+};
